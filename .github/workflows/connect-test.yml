@@ -1,0 +1,55 @@
+# Tries real connections to the servers in mirror/vpngate.csv, the way the app does, and reports which succeed.
+# Each server is tried twice: with OpenVPN's default certificate profile and with "insecure" (accepts the SHA1
+# client certificate VPN Gate hands out). --route-nopull keeps the runner's own traffic out of the tunnel.
+name: VPN connection test
+on:
+  workflow_dispatch:
+    inputs:
+      servers:
+        description: "How many servers to try (best score first)"
+        default: "15"
+permissions:
+  contents: read
+jobs:
+  connect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install OpenVPN
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq openvpn >/dev/null && openvpn --version | head -1
+      - name: Try servers
+        env:
+          COUNT: ${{ github.event.inputs.servers }}
+        run: |
+          mkdir -p cfg
+          python3 - <<'EOF'
+          import base64, os
+          rows = [l.split(',') for l in open('mirror/vpngate.csv', encoding='utf-8', errors='replace').read().splitlines()
+                  if l and l[0] not in '*#']
+          rows = [r for r in rows if len(r) >= 15]
+          rows.sort(key=lambda r: -int(r[2] or 0))
+          for i, r in enumerate(rows[:int(os.environ.get('COUNT') or 15)]):
+              open(f'cfg/{i:02d}_{r[6]}_{r[0]}.ovpn', 'w').write(base64.b64decode(r[-1]).decode('utf-8', 'replace'))
+          EOF
+          echo "| Server | Proto | Default profile | insecure profile |" >> $GITHUB_STEP_SUMMARY
+          echo "|---|---|---|---|" >> $GITHUB_STEP_SUMMARY
+          try() {  # $1 config, $2 extra options; prints OK <seconds> or the reason it failed
+            start=$(date +%s)
+            sudo timeout 40 openvpn --config "$1" --route-nopull --script-security 0 --verb 3 $2 > run.log 2>&1 &
+            pid=$!
+            for t in $(seq 1 40); do
+              if grep -q "Initialization Sequence Completed" run.log; then echo "OK $(( $(date +%s) - start ))s"; sudo kill $pid 2>/dev/null; wait $pid 2>/dev/null; return; fi
+              if ! kill -0 $pid 2>/dev/null; then break; fi
+              sleep 1
+            done
+            sudo kill $pid 2>/dev/null; wait $pid 2>/dev/null
+            reason=$(grep -oE "md too weak|key too small|TLS handshake failed|Connection refused|Connection timed out|AUTH_FAILED|Cannot load certificate|OpenSSL: error:[^ ]*|cipher|SIGTERM" run.log | head -1)
+            echo "FAIL ${reason:-timeout}"
+          }
+          for f in cfg/*.ovpn; do
+            proto=$(grep -m1 '^proto' "$f" | cut -d' ' -f2)
+            a=$(try "$f" "")
+            b=$(try "$f" "--tls-cert-profile insecure")
+            echo "| $(basename "$f" .ovpn) | $proto | $a | $b |" | tee -a $GITHUB_STEP_SUMMARY
+          done
