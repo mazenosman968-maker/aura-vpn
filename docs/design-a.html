@@ -1,0 +1,76 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="common.css">
+<style>
+body{background:radial-gradient(circle at 70% 20%,#1b3a8a,#070d24 70%);color:#fff}
+.phone{background:radial-gradient(circle at 50% 42%,#13307a 0%,#0a1638 45%,#060b1f 100%)}
+.ico{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12)}
+.glass{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:18px}
+.stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:16px}
+.stats .glass{padding:10px;text-align:center}
+.stats small{display:block;font-size:11px;color:#9fb3e8}.stats b{font-size:16px}
+.orb{position:relative;width:230px;height:230px;margin:10px auto 0}
+.ring{position:absolute;inset:0;border-radius:50%;background:repeating-conic-gradient(from 0deg,rgba(90,160,255,.9) 0 2deg,transparent 2deg 6deg);-webkit-mask:radial-gradient(circle,transparent 58%,#000 60% 70%,transparent 72%);filter:blur(.3px)}
+.ring2{position:absolute;inset:18px;border-radius:50%;background:repeating-conic-gradient(rgba(140,200,255,.55) 0 1deg,transparent 1deg 4deg);-webkit-mask:radial-gradient(circle,transparent 62%,#000 64% 70%,transparent 72%)}
+.halo{position:absolute;inset:30px;border-radius:50%;box-shadow:0 0 60px 10px rgba(60,130,255,.45)}
+.btn{position:absolute;inset:56px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#3e7bff,#1440b8);box-shadow:inset 0 2px 8px rgba(255,255,255,.35),0 10px 30px rgba(0,0,0,.4);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;gap:4px}
+.off .btn{background:radial-gradient(circle at 40% 35%,#2a3a6a,#141f44);color:#9fb3e8}
+.off .ring{background:repeating-conic-gradient(rgba(90,120,200,.45) 0 2deg,transparent 2deg 6deg)}
+.off .halo{box-shadow:0 0 40px 4px rgba(60,90,180,.25)}
+.state{text-align:center;margin-top:10px;font-size:20px;font-weight:700}
+.state small{display:block;font-size:13px;color:#9fb3e8;font-weight:400;margin-top:2px}
+.loc{margin-top:12px;padding:12px 14px;display:flex;align-items:center;gap:10px}
+.loc .t{flex:1;font-size:14px;font-weight:600}.loc .t small{display:block;color:#9fb3e8;font-weight:400;font-size:11px}
+.nav{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1);color:#fff}
+.nav .on{color:#6ea8ff}
+.search{margin-top:14px;padding:11px 14px;font-size:13px;color:#9fb3e8}
+.tabs{display:flex;gap:6px;margin-top:12px}
+.tabs span{flex:1;text-align:center;padding:8px;border-radius:12px;font-size:12px;background:rgba(255,255,255,.06)}
+.tabs .on{background:#2f6bff}
+.row{display:flex;align-items:center;gap:10px;padding:11px 12px;margin-top:8px}
+.row .t{flex:1;font-size:13px;font-weight:600}.row .t small{display:block;color:#9fb3e8;font-weight:400;font-size:11px}
+.row .ms{font-size:11px;color:#58e08a;display:flex;gap:6px;align-items:center}
+.row.sel{border-color:#2f6bff;background:rgba(47,107,255,.18)}
+.sec{font-size:11px;color:#9fb3e8;margin-top:12px}
+</style></head><body>
+<div class="title">تصميم A: "ليل أزرق متوهج"<small>توهج حول زرار الاتصال + كروت زجاجية</small></div>
+
+<div class="phone off"><div class="island"></div><div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
+<div class="in">
+<div class="hdr"><div class="logo"><div class="ico">🛡</div>Shield VPN</div><div class="ico">⚙</div></div>
+<div class="stats"><div class="glass"><small>تنزيل</small><b>0</b></div><div class="glass"><small>رفع</small><b>0</b></div><div class="glass"><small>Ping</small><b>--</b></div></div>
+<div class="orb"><div class="halo"></div><div class="ring"></div><div class="ring2"></div><div class="btn"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg>اضغط للاتصال</div></div>
+<div class="state">غير محمي<small>الـ IP بتاعك ظاهر</small></div>
+<div class="glass loc"><div class="flag jp"></div><div class="t">اتصال سريع<small>أفضل سيرفر تلقائياً</small></div><span>‹</span></div>
+</div>
+<div class="ad"><b>Ad</b>إعلان بانر</div>
+<div class="nav"><div class="on"><i></i>الرئيسية</div><div><i></i>السيرفرات</div><div><i></i>السرعة</div><div><i></i>الإعدادات</div></div>
+</div>
+
+<div class="phone"><div class="island"></div><div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
+<div class="in">
+<div class="hdr"><div class="logo"><div class="ico" style="background:rgba(88,224,138,.15);border-color:#58e08a">🛡</div>Shield VPN</div><div class="ico">⚙</div></div>
+<div class="stats"><div class="glass"><small>تنزيل</small><b>24.6</b></div><div class="glass"><small>رفع</small><b>8.1</b></div><div class="glass"><small>Ping</small><b style="color:#58e08a">42ms</b></div></div>
+<div class="orb"><div class="halo"></div><div class="ring"></div><div class="ring2"></div><div class="btn"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg>00:12:45</div></div>
+<div class="state" style="color:#58e08a">أنت محمي<small>IP الجديد: 133.18.42.7</small></div>
+<div class="glass loc"><div class="flag jp"></div><div class="t">اليابان · طوكيو<small>42ms · ممتاز</small></div><span>‹</span></div>
+</div>
+<div class="ad"><b>Ad</b>إعلان بانر</div>
+<div class="nav"><div class="on"><i></i>الرئيسية</div><div><i></i>السيرفرات</div><div><i></i>السرعة</div><div><i></i>الإعدادات</div></div>
+</div>
+
+<div class="phone"><div class="island"></div><div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
+<div class="in">
+<div class="hdr"><div class="ico">›</div><div class="logo">اختار الدولة</div><div style="width:38px"></div></div>
+<div class="glass search">🔍  ابحث عن دولة…</div>
+<div class="tabs"><span class="on">الكل</span><span>ألعاب</span><span>ستريم</span></div>
+<div class="sec">الأسرع الآن</div>
+<div class="glass row sel"><div class="flag jp"></div><div class="t">اليابان<small>طوكيو</small></div><div class="ms">42ms<span class="bars"><span></span><span></span><span></span><span></span></span></div></div>
+<div class="glass row"><div class="flag de"></div><div class="t">ألمانيا<small>فرانكفورت</small></div><div class="ms">68ms<span class="bars"><span></span><span></span><span></span><span></span></span></div></div>
+<div class="sec">كل الدول</div>
+<div class="glass row"><div class="flag us"></div><div class="t">أمريكا<small>نيويورك</small></div><div class="ms" style="color:#f5c542">120ms<span class="bars"><span></span><span></span><span></span></span></div></div>
+<div class="glass row"><div class="flag fr"></div><div class="t">فرنسا<small>باريس</small></div><div class="ms">75ms<span class="bars"><span></span><span></span><span></span><span></span></span></div></div>
+<div class="glass row" style="justify-content:center;background:#f3f3f3;color:#555;font-size:12px;border:0"><b style="background:#f5b400;color:#000;font-size:10px;padding:2px 6px;border-radius:3px">Ad</b> إعلان مدمج وسط القايمة</div>
+</div>
+<div class="nav"><div><i></i>الرئيسية</div><div class="on"><i></i>السيرفرات</div><div><i></i>السرعة</div><div><i></i>الإعدادات</div></div>
+</div>
+</body></html>
+
