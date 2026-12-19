@@ -33,6 +33,7 @@ class ServerRepository(
 
     companion object {
         const val VPNGATE_URL = "http://www.vpngate.net/api/iphone/"
+        const val VPNGATE_HTTPS_URL = "https://www.vpngate.net/api/iphone/"
 
         /** Tries each URL in order and returns the first response that looks like the VPN Gate CSV. */
         fun httpFetcher(client: OkHttpClient, urls: List<String>): suspend () -> String = {

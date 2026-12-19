@@ -161,6 +161,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun onPowerTap() {
+        if (vm.ui.value.waitingForServers) { vm.disconnect(); return }
         when (vm.ui.value.vpn) {
             is VpnState.Connected -> { vm.disconnect(); ads.showInterstitialIfReady(this) }
             is VpnState.Connecting -> vm.disconnect()

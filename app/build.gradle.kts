@@ -67,6 +67,7 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.coroutines.android)
     implementation(libs.okhttp)
+    implementation(libs.okhttp.doh)
     implementation(libs.play.services.ads)
     implementation(libs.ump)
 

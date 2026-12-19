@@ -77,7 +77,7 @@ fun HomeScreen(
 ) {
     val vpn = ui.vpn
     val on = vpn is VpnState.Connected
-    val connecting = vpn is VpnState.Connecting
+    val connecting = vpn is VpnState.Connecting || ui.waitingForServers
     var powerCenterY by remember { mutableFloatStateOf(-1f) }
 
     Box(Modifier.fillMaxSize()) {
@@ -93,7 +93,7 @@ fun HomeScreen(
                     IconSquare(AuraIcons.Settings, "الإعدادات", onOpenSettings)
                 }
                 Spacer(Modifier.height(22.u))
-                StatusBadge(vpn)
+                StatusBadge(vpn, ui.waitingForServers)
                 Spacer(Modifier.height(16.u))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
                     val c = vpn as? VpnState.Connected
@@ -107,13 +107,13 @@ fun HomeScreen(
                 Text(formatElapsed(if (on) ui.elapsedSec else 0), color = Aura.Text, fontSize = 28.us, fontWeight = FontWeight.Bold,
                     letterSpacing = 2.us, style = Ltr)
                 Text(
-                    when (vpn) {
+                    if (ui.waitingForServers) "جارٍ تحميل السيرفرات…" else when (vpn) {
                         is VpnState.Connected -> "IP الجديد: \u2066${vpn.server.ip}\u2069"
                         is VpnState.Connecting -> "جارٍ الاتصال بـ ${countryNameAr(vpn.server.countryCode, vpn.server.countryLong)}… (${vpn.attempt}/3)"
-                        is VpnState.Error -> if (vpn.reason == VpnState.Reason.NoServers) "لا توجد سيرفرات متاحة الآن" else "تعذّر الاتصال، اضغط للمحاولة مرة أخرى"
+                        is VpnState.Error -> if (vpn.reason == VpnState.Reason.NoServers) "تعذّر تحميل السيرفرات، تأكد من الإنترنت واضغط مرة أخرى" else "تعذّر الاتصال، اضغط للمحاولة مرة أخرى"
                         VpnState.Disconnected -> "اضغط للاتصال"
                     },
-                    color = if (vpn is VpnState.Error) Aura.Red else Aura.Muted, fontSize = 12.us,
+                    color = if (vpn is VpnState.Error && !ui.waitingForServers) Aura.Red else Aura.Muted, fontSize = 12.us,
                 )
                 Spacer(Modifier.height(16.u))
                 FlagChips(ui, onPickCountry, onRetryServers)
@@ -174,13 +174,13 @@ private fun DrawScope.ellipseGlow(color: Color, center: Offset, rx: Float, ry: F
 }
 
 @Composable
-private fun StatusBadge(vpn: VpnState) {
-    val (text, color) = when (vpn) {
-        is VpnState.Connected -> "✓ متصل" to Aura.Accent
-        is VpnState.Connecting -> "… جارٍ الاتصال" to Aura.Purple2
+private fun StatusBadge(vpn: VpnState, waiting: Boolean) {
+    val (text, color) = when {
+        waiting || vpn is VpnState.Connecting -> "… جارٍ الاتصال" to Aura.Purple2
+        vpn is VpnState.Connected -> "✓ متصل" to Aura.Accent
         else -> "● غير متصل" to Aura.Red
     }
-    val bg = if (vpn is VpnState.Connected) Aura.Accent.copy(alpha = 0.15f) else if (vpn is VpnState.Connecting) Aura.Purple1.copy(alpha = 0.18f) else Color(0xFFFF5A5A).copy(alpha = 0.15f)
+    val bg = if (waiting || vpn is VpnState.Connecting) Aura.Purple1.copy(alpha = 0.18f) else if (vpn is VpnState.Connected) Aura.Accent.copy(alpha = 0.15f) else Color(0xFFFF5A5A).copy(alpha = 0.15f)
     Text(text, color = color, fontSize = 12.us, fontWeight = FontWeight.SemiBold,
         modifier = Modifier.clip(RoundedCornerShape(20.u)).background(bg).padding(horizontal = 14.u, vertical = 6.u))
 }

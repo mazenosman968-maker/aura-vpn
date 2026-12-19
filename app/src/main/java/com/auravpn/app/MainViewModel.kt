@@ -22,6 +22,10 @@ data class MainUi(
     val elapsedSec: Long = 0,
     val downBps: Long = 0,
     val upBps: Long = 0,
+    /** Connect was tapped before the server list arrived: it connects as soon as the list loads. */
+    val waitingForServers: Boolean = false,
+    /** The last load found no servers and there is no saved list either. */
+    val loadFailed: Boolean = false,
 ) {
     val activeServer: VpnGateServer?
         get() = when (vpn) { is VpnState.Connected -> vpn.server; is VpnState.Connecting -> vpn.server; else -> null }
@@ -35,6 +39,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var lastIn = 0L
     private var lastOut = 0L
     private var lastAt = 0L
+    private var loadJob: kotlinx.coroutines.Job? = null
 
     init {
         refreshServers()
@@ -49,14 +54,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun refreshServers() {
-        if (_ui.value.loading && _ui.value.servers.isNotEmpty()) return
-        _ui.update { it.copy(loading = true) }
-        viewModelScope.launch {
+        if (loadJob?.isActive == true) return
+        _ui.update { it.copy(loading = true, loadFailed = false) }
+        loadJob = viewModelScope.launch {
             val list = graph.repository.load().getOrDefault(emptyList())
             _ui.update { u ->
                 u.copy(
                     servers = if (list.isNotEmpty()) list else u.servers,
                     loading = false,
+                    loadFailed = list.isEmpty() && u.servers.isEmpty(),
                     // Keep the user's country; swap in that country's fresh best server if the old one is gone.
                     selected = u.selected?.let { sel ->
                         if (list.isEmpty()) sel
@@ -64,6 +70,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             ?: ServerRanker.bestPerCountry(list).firstOrNull { it.countryCode == sel.countryCode }
                     },
                 )
+            }
+            val u = _ui.value
+            if (u.waitingForServers) {
+                _ui.update { it.copy(waitingForServers = false) }
+                // An empty list ends in Error(NoServers), which tells the user the list didn't load.
+                graph.connection.connect(candidates())
             }
         }
     }
@@ -85,9 +97,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return (listOf(sel) + ranked.filter { it.countryCode == sel.countryCode } + ranked).distinct()
     }
 
-    fun connect() = graph.connection.connect(candidates())
+    fun connect() {
+        if (_ui.value.servers.isEmpty()) {
+            // The list is still downloading (or failed): wait for it instead of reporting "no servers".
+            _ui.update { it.copy(waitingForServers = true) }
+            refreshServers()
+            return
+        }
+        graph.connection.connect(candidates())
+    }
 
-    fun disconnect() = graph.connection.disconnect()
+    fun disconnect() {
+        _ui.update { it.copy(waitingForServers = false) }
+        graph.connection.disconnect()
+    }
 
     private fun onVpn(s: VpnState) {
         if (s is VpnState.Connected) {

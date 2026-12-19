@@ -15,6 +15,7 @@ import de.blinkt.openvpn.core.ICSOpenVPNApplication
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import com.auravpn.app.servers.BlockAwareDns
 import okhttp3.OkHttpClient
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -24,8 +25,10 @@ class AppGraph(app: Application) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val repository = ServerRepository(
         fetch = ServerRepository.httpFetcher(
-            OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).callTimeout(25, TimeUnit.SECONDS).build(),
-            listOfNotNull(BuildConfig.SERVER_MIRROR_URL.ifBlank { null }, ServerRepository.VPNGATE_URL),
+            // VPN Gate sends 1–2 MB from Japan and is often slow: allow a full minute.
+            OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS)
+                .callTimeout(60, TimeUnit.SECONDS).dns(BlockAwareDns.create(OkHttpClient())).build(),
+            listOfNotNull(BuildConfig.SERVER_MIRROR_URL.ifBlank { null }, ServerRepository.VPNGATE_URL, ServerRepository.VPNGATE_HTTPS_URL),
         ),
         cacheFile = File(app.filesDir, "vpngate.csv"),
     )
