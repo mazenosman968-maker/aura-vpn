@@ -80,15 +80,14 @@ fun HomeScreen(
     onOpenServers: () -> Unit,
     onOpenSettings: () -> Unit,
     onRetryServers: () -> Unit,
-    banner: @Composable () -> Unit,
 ) {
     val vpn = ui.vpn
     val on = vpn is VpnState.Connected
     val connecting = vpn is VpnState.Connecting || ui.waitingForServers
     var powerCenterY by remember { mutableFloatStateOf(-1f) }
 
-    // The banner takes its own height; when the screen is too short for the rest, everything above it
-    // shrinks a little (down to 80%) so the server button is never hidden behind the ad.
+    // When the screen is too short for everything, it all shrinks a little (down to 80%) so the
+    // server button stays on screen without scrolling.
     val base = LocalScale.current
     var fit by remember { mutableFloatStateOf(1f) }
     val scroll = rememberScrollState()
@@ -135,12 +134,15 @@ fun HomeScreen(
                     },
                     color = if (vpn is VpnState.Error && !ui.waitingForServers) Aura.Red else Aura.Muted, fontSize = 12.us,
                 )
+                // Connecting plays an ad: say so on the button's caption, so the tap is the user's choice to watch it.
+                if (!ui.waitingForServers && (vpn is VpnState.Disconnected || vpn is VpnState.Error))
+                    Text("شاهد إعلان", color = Aura.Accent, fontSize = 11.us, modifier = Modifier.padding(top = 2.u))
                 Spacer(Modifier.height(16.u))
                 FlagChips(ui, onPickCountry, onRetryServers)
                 Spacer(Modifier.height(10.u))
                 ServerChip(ui, onOpenServers)
+                Spacer(Modifier.height(14.u))
             }
-            Box(Modifier.padding(horizontal = 14.u).clip(RoundedCornerShape(12.u))) { banner() }
         }
     }
     }

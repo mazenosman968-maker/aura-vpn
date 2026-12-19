@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run by app-connect-test.yml inside the emulator job. Exit 0 only if the app brings a VPN tunnel up.
-# Flow under test: tap Connect -> "watch an ad to connect" notice (starts by itself after 3 s)
-# -> rewarded ad -> once it is earned the app connects. The VPN state is read from the system.
+# Flow under test: tap Connect ("شاهد إعلان" under it) -> rewarded ad
+# -> once the reward is earned the app connects. The VPN state is read from the system.
 set -u
 mkdir -p out
 PKG=com.auravpn.app
@@ -29,7 +29,7 @@ up=0
 for i in $(seq 1 40); do       # up to 4 minutes: notice, the ad, then up to 6 servers x 20 s
   sleep 6
   clear_system_dialogs
-  [ "$i" = 1 ] && shot 2-notice
+  [ "$i" = 1 ] && shot 2-ad-start
   [ "$i" = 3 ] && shot 3-ad
   if adb shell dumpsys connectivity | grep -q "VPN CONNECTED"; then up=1; break; fi
 done

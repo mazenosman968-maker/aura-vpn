@@ -59,7 +59,6 @@ fun ServersScreen(
     onBack: () -> Unit,
     onSelect: (VpnGateServer) -> Unit,
     onRefresh: () -> Unit,
-    nativeAd: @Composable () -> Unit,
 ) {
     var filter by rememberSaveable { mutableStateOf(Filter.All) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -123,9 +122,6 @@ fun ServersScreen(
                             if (list.isEmpty()) Text("لا توجد نتائج", color = Aura.Muted, fontSize = 13.us, modifier = Modifier.padding(vertical = 12.u))
                             else Group(list, favorites, onToggleFavorite, onSelect)
                         }
-                        // The in-list ad sits after the streaming group (as in the design), or after the only group.
-                        if (i == (if (sections.size > 1) sections.size - 2 else 0))
-                            item(key = "ad") { Box(Modifier.padding(top = 10.u)) { nativeAd() } }
                     }
                     item { Spacer(Modifier.height(12.u)) }
                 }

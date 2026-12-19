@@ -19,11 +19,7 @@ android {
         missingDimensionStrategy("ovpnimpl", "ovpn2")
         // AdMob: Google's public TEST ids. Replace with your own before publishing (see docs/GUIDE-ar.md).
         manifestPlaceholders["admobAppId"] = "ca-app-pub-3940256099942544~3347511713"
-        buildConfigField("String", "AD_INTERSTITIAL", "\"ca-app-pub-3940256099942544/1033173712\"")
-        buildConfigField("String", "AD_REWARDED_INTERSTITIAL", "\"ca-app-pub-3940256099942544/5354046379\"")
-        buildConfigField("String", "AD_APP_OPEN", "\"ca-app-pub-3940256099942544/9257395921\"")
-        buildConfigField("String", "AD_BANNER", "\"ca-app-pub-3940256099942544/9214589741\"")
-        buildConfigField("String", "AD_NATIVE", "\"ca-app-pub-3940256099942544/2247696110\"")
+        buildConfigField("String", "AD_REWARDED", "\"ca-app-pub-3940256099942544/5224354917\"")
         // Optional: raw GitHub URL of mirror/vpngate.csv, tried before vpngate.net (see docs/GUIDE-ar.md step 4)
         // Your own copy of the server list (see .github/workflows/vpngate-mirror.yml): ./gradlew -PserverMirrorUrl=https://…
         buildConfigField("String", "SERVER_MIRROR_URL", "\"${providers.gradleProperty("serverMirrorUrl").getOrElse("")}\"")
