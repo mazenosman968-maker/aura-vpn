@@ -1,0 +1,2 @@
+-keep class de.blinkt.openvpn.** { *; }
+-keep class net.openvpn.ovpn3.** { *; }
