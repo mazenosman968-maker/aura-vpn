@@ -58,6 +58,11 @@ class OpenVpnEngine(private val context: Context) : VpnEngine {
                 mAllowedAppsVpnAreDisallowed = true
                 mAllowedAppsVpn.add(context.packageName)
             }
+            // A profile the library can't use (e.g. no certificates) would crash its service: skip the server.
+            if (profile.checkProfile(context) != de.blinkt.openvpn.R.string.no_error_found) {
+                _events.tryEmit(EngineEvent.Failed)
+                return
+            }
             ProfileManager.setTemporaryProfile(context, profile)
             lastLevel = null
             VPNLaunchHelper.startOpenVpn(profile, context, "aura-connect", true)

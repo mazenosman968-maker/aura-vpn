@@ -23,6 +23,10 @@ android {
         buildConfigField("String", "AD_APP_OPEN", "\"ca-app-pub-3940256099942544/9257395921\"")
         buildConfigField("String", "AD_BANNER", "\"ca-app-pub-3940256099942544/9214589741\"")
         buildConfigField("String", "AD_NATIVE", "\"ca-app-pub-3940256099942544/2247696110\"")
+        // Optional: raw GitHub URL of mirror/vpngate.csv, tried before vpngate.net (see docs/GUIDE-ar.md step 4)
+        buildConfigField("String", "SERVER_MIRROR_URL", "\"\"")
+        // Public source code URL (GPL requirement), shown in Settings
+        buildConfigField("String", "SOURCE_URL", "\"\"")
     }
 
     buildFeatures {

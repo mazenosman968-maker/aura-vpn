@@ -1,5 +1,67 @@
 package com.auravpn.app
 
+import android.app.Activity
+import android.app.Application
+import android.os.Bundle
+import android.os.SystemClock
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
+import com.auravpn.app.ads.AdsManager
+import com.auravpn.app.servers.ServerRepository
+import com.auravpn.app.vpn.ConnectionManager
+import com.auravpn.app.vpn.OpenVpnEngine
 import de.blinkt.openvpn.core.ICSOpenVPNApplication
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import okhttp3.OkHttpClient
+import java.io.File
+import java.util.concurrent.TimeUnit
 
-class AuraApp : ICSOpenVPNApplication()
+/** Long-lived objects, created once per process. */
+class AppGraph(app: Application) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    val repository = ServerRepository(
+        fetch = ServerRepository.httpFetcher(
+            OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).callTimeout(25, TimeUnit.SECONDS).build(),
+            listOfNotNull(BuildConfig.SERVER_MIRROR_URL.ifBlank { null }, ServerRepository.VPNGATE_URL),
+        ),
+        cacheFile = File(app.filesDir, "vpngate.csv"),
+    )
+    val connection = ConnectionManager(OpenVpnEngine(app), scope, clock = SystemClock::elapsedRealtime)
+    val ads = AdsManager(app)
+}
+
+class AuraApp : ICSOpenVPNApplication() {
+    lateinit var graph: AppGraph
+        private set
+
+    private var currentActivity: Activity? = null
+    private var startedOnce = false
+
+    /** Set while the system VPN permission dialog is open, so returning from it shows no app-open ad. */
+    var suppressAppOpen = false
+
+    override fun onCreate() {
+        super.onCreate()
+        graph = AppGraph(this)
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityResumed(a: Activity) { if (a is MainActivity) currentActivity = a }
+            override fun onActivityDestroyed(a: Activity) { if (currentActivity === a) currentActivity = null }
+            override fun onActivityCreated(a: Activity, b: Bundle?) = Unit
+            override fun onActivityStarted(a: Activity) { if (a is MainActivity) currentActivity = a }
+            override fun onActivityPaused(a: Activity) = Unit
+            override fun onActivityStopped(a: Activity) = Unit
+            override fun onActivitySaveInstanceState(a: Activity, b: Bundle) = Unit
+        })
+        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStart(owner: LifecycleOwner) {
+                // App-open ad only when the user comes back to the app, never on the first launch.
+                if (!startedOnce) { startedOnce = true; return }
+                if (suppressAppOpen) return
+                currentActivity?.let { graph.ads.showAppOpenIfReady(it) }
+            }
+        })
+    }
+}

@@ -1,0 +1,269 @@
+package com.auravpn.app.ui.home
+
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.dp
+import com.auravpn.app.MainUi
+import com.auravpn.app.servers.ServerRanker
+import com.auravpn.app.ui.components.AuraIcons
+import com.auravpn.app.ui.components.FlagCircle
+import com.auravpn.app.ui.components.IconSquare
+import com.auravpn.app.ui.components.countryNameAr
+import com.auravpn.app.ui.components.formatElapsed
+import com.auravpn.app.ui.components.formatMb
+import com.auravpn.app.ui.theme.Aura
+import com.auravpn.app.ui.theme.LocalScale
+import com.auravpn.app.ui.theme.u
+import com.auravpn.app.ui.theme.us
+import com.auravpn.app.vpn.VpnState
+
+private val Ltr = TextStyle(textDirection = TextDirection.Ltr)
+private val Centered = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None)
+
+@Composable
+fun HomeScreen(
+    ui: MainUi,
+    onPower: () -> Unit,
+    onPickCountry: (String) -> Unit,
+    onOpenServers: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onRetryServers: () -> Unit,
+    banner: @Composable () -> Unit,
+) {
+    val vpn = ui.vpn
+    val on = vpn is VpnState.Connected
+    val connecting = vpn is VpnState.Connecting
+    var powerCenterY by remember { mutableFloatStateOf(-1f) }
+
+    Box(Modifier.fillMaxSize()) {
+        AuroraAndMap(on = on, powerCenterY = powerCenterY)
+        Column(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxWidth().padding(start = 18.u, end = 18.u, top = 18.u), horizontalAlignment = Alignment.CenterHorizontally) {
+                // Header: logo at the start, settings button at the end
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("◆", color = Aura.Text, fontSize = 17.us)
+                    Spacer(Modifier.width(8.u))
+                    Text("Aura VPN", color = Aura.Text, fontSize = 19.us, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.weight(1f))
+                    IconSquare(AuraIcons.Settings, "الإعدادات", onOpenSettings)
+                }
+                Spacer(Modifier.height(22.u))
+                StatusBadge(vpn)
+                Spacer(Modifier.height(16.u))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
+                    val c = vpn as? VpnState.Connected
+                    Stat("تنزيل", formatMb(c?.bytesIn ?: 0))
+                    Stat("رفع", formatMb(c?.bytesOut ?: 0))
+                    Stat("Ping", c?.server?.pingMs?.takeIf { it > 0 }?.let { "$it ms" } ?: "--", if (c != null) Aura.Accent else Aura.Text)
+                }
+                Spacer(Modifier.height(36.u))
+                PowerButton(on, connecting, onPower, Modifier.onGloballyPositioned { powerCenterY = it.boundsInRoot().center.y })
+                Spacer(Modifier.height(24.u))
+                Text(formatElapsed(if (on) ui.elapsedSec else 0), color = Aura.Text, fontSize = 28.us, fontWeight = FontWeight.Bold,
+                    letterSpacing = 2.us, style = Ltr)
+                Text(
+                    when (vpn) {
+                        is VpnState.Connected -> "IP الجديد: \u2066${vpn.server.ip}\u2069"
+                        is VpnState.Connecting -> "جارٍ الاتصال بـ ${countryNameAr(vpn.server.countryCode, vpn.server.countryLong)}… (${vpn.attempt}/3)"
+                        is VpnState.Error -> if (vpn.reason == VpnState.Reason.NoServers) "لا توجد سيرفرات متاحة الآن" else "تعذّر الاتصال، اضغط للمحاولة مرة أخرى"
+                        VpnState.Disconnected -> "اضغط للاتصال"
+                    },
+                    color = if (vpn is VpnState.Error) Aura.Red else Aura.Muted, fontSize = 12.us,
+                )
+                Spacer(Modifier.height(16.u))
+                FlagChips(ui, onPickCountry, onRetryServers)
+                Spacer(Modifier.height(10.u))
+                ServerChip(ui, onOpenServers)
+            }
+            Spacer(Modifier.weight(1f))
+            Box(Modifier.padding(horizontal = 14.u).clip(RoundedCornerShape(12.u))) { banner() }
+        }
+    }
+}
+
+/** The aurora glow and dotted world map behind the power button (docs/design-b.html .aur and .map). */
+@Composable
+private fun AuroraAndMap(on: Boolean, powerCenterY: Float) {
+    val density = LocalDensity.current.density
+    val scale = LocalScale.current
+    var top by remember { mutableFloatStateOf(0f) }
+    Canvas(Modifier.fillMaxSize().onGloballyPositioned { top = it.positionInRoot().y }) {
+        if (powerCenterY < 0) return@Canvas
+        val powerCenterY = powerCenterY - top
+        val s = scale * density                 // design px → screen px (vertical)
+        val sx = size.width / 312f              // design px → screen px (horizontal)
+        // Aurora: box 392 × 320 starting 40 px left of the screen, centered 145 px above the button center
+        val aTop = powerCenterY - 145 * s
+        val g1 = if (on) Color(0xFF24E39B).copy(alpha = 0.55f) else Color(0xFFFF5A5A).copy(alpha = 0.25f)
+        val g2 = Color(0xFF6E5AFF).copy(alpha = if (on) 0.35f else 0.22f)
+        ellipseGlow(g2, Offset(77.6f * sx, aTop + 128 * s), 213 * sx, 149 * s)
+        ellipseGlow(g1, Offset(size.width / 2, aTop + 224 * s), 166 * sx, 190 * s)
+        // Map: box 312 × 260, the button center sits 115 px below its top
+        val mTop = powerCenterY - 115 * s
+        val h = 260 * s
+        val w = size.width
+        val blobs = listOf(
+            floatArrayOf(0.30f * w, mTop + 0.45f * h, 0.288f * w, 0.228f * h),
+            floatArrayOf(0.72f * w, mTop + 0.40f * h, 0.18f * w, 0.18f * h),
+            floatArrayOf(0.62f * w, mTop + 0.75f * h, 0.132f * w, 0.132f * h),
+        )
+        val step = 9 * s
+        val r = 1.2f * s
+        val dot = Color.White.copy(alpha = 0.28f)
+        var y = mTop + step / 2
+        while (y < mTop + h) {
+            var x = step / 2
+            while (x < w) {
+                if (blobs.any { b -> val dx = (x - b[0]) / b[2]; val dy = (y - b[1]) / b[3]; dx * dx + dy * dy <= 1f }) drawCircle(dot, r, Offset(x, y))
+                x += step
+            }
+            y += step
+        }
+    }
+}
+
+private fun DrawScope.ellipseGlow(color: Color, center: Offset, rx: Float, ry: Float) {
+    withTransform({ scale(rx / ry, 1f, center) }) {
+        drawCircle(Brush.radialGradient(listOf(color, color.copy(alpha = 0f)), center, ry), ry, center)
+    }
+}
+
+@Composable
+private fun StatusBadge(vpn: VpnState) {
+    val (text, color) = when (vpn) {
+        is VpnState.Connected -> "✓ متصل" to Aura.Accent
+        is VpnState.Connecting -> "… جارٍ الاتصال" to Aura.Purple2
+        else -> "● غير متصل" to Aura.Red
+    }
+    val bg = if (vpn is VpnState.Connected) Aura.Accent.copy(alpha = 0.15f) else if (vpn is VpnState.Connecting) Aura.Purple1.copy(alpha = 0.18f) else Color(0xFFFF5A5A).copy(alpha = 0.15f)
+    Text(text, color = color, fontSize = 12.us, fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.clip(RoundedCornerShape(20.u)).background(bg).padding(horizontal = 14.u, vertical = 6.u))
+}
+
+@Composable
+private fun Stat(label: String, value: String, valueColor: Color = Aura.Text) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        // Fixed line heights: Arabic and Latin labels otherwise sit at different heights.
+        Text(label, color = Aura.Muted, fontSize = 11.us, style = TextStyle(lineHeight = 15.us, lineHeightStyle = Centered))
+        Text(value, color = valueColor, fontSize = 17.us, fontWeight = FontWeight.Bold,
+            style = TextStyle(textDirection = TextDirection.Ltr, lineHeight = 23.us, lineHeightStyle = Centered))
+    }
+}
+
+@Composable
+private fun PowerButton(on: Boolean, connecting: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    val pulse = rememberInfiniteTransition(label = "pulse")
+    val k by pulse.animateFloat(1f, if (connecting) 1.05f else 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "k")
+    val s = LocalScale.current * LocalDensity.current.density
+    val ring = when { on -> Aura.Accent; connecting -> Aura.Purple2; else -> Color.White }
+    val (a1, a2) = if (on || connecting) 0.12f to 0.06f else 0.04f to 0.02f
+    val fill = if (on) listOf(Aura.Accent, Aura.Accent2) else listOf(Color(0xFF2A303B), Color(0xFF1A1E26))
+    Box(
+        modifier.size(120.u).scale(k)
+            .drawBehind {
+                if (on) drawCircle(Brush.radialGradient(listOf(Aura.Accent.copy(alpha = 0.45f), Color.Transparent), center.copy(y = center.y + 20 * s), 110 * s), 110 * s, center.copy(y = center.y + 20 * s))
+                ringRect(ring.copy(alpha = a2), 26 * s, (36 + 26) * s)
+                ringRect(ring.copy(alpha = a1), 12 * s, (36 + 12) * s)
+            }
+            .clip(RoundedCornerShape(36.u))
+            .background(Brush.linearGradient(fill))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(AuraIcons.Power, if (on) "قطع الاتصال" else "اتصال", tint = if (on) Aura.OnAccent else Aura.Muted, modifier = Modifier.size(50.u))
+    }
+}
+
+private fun DrawScope.ringRect(color: Color, spread: Float, radius: Float) {
+    drawRoundRect(color, Offset(-spread, -spread), Size(size.width + 2 * spread, size.height + 2 * spread), CornerRadius(radius))
+}
+
+@Composable
+private fun FlagChips(ui: MainUi, onPick: (String) -> Unit, onRetry: () -> Unit) {
+    val best = ServerRanker.bestPerCountry(ui.servers)
+    when {
+        best.isEmpty() && ui.loading -> Box(Modifier.height(44.u), contentAlignment = Alignment.Center) { Text("جارٍ تحميل السيرفرات…", color = Aura.Muted, fontSize = 12.us) }
+        best.isEmpty() -> Row(Modifier.height(44.u), verticalAlignment = Alignment.CenterVertically) {
+            Text("تعذّر تحميل السيرفرات", color = Aura.Red, fontSize = 12.us)
+            Spacer(Modifier.width(10.u))
+            Text("إعادة المحاولة", color = Aura.Accent, fontSize = 12.us, fontWeight = FontWeight.Bold,
+                modifier = Modifier.clip(RoundedCornerShape(10.u)).clickable(onClick = onRetry).padding(6.u))
+        }
+        else -> {
+            // The current country (chosen, or the fastest) sits in the middle, bigger, with a green ring.
+            val center = ui.selected?.countryCode ?: best.first().countryCode
+            val others = best.map { it.countryCode }.filter { it != center }.take(4)
+            val row = others.take(2) + center + others.drop(2)
+            Row(Modifier.height(44.u), horizontalArrangement = Arrangement.spacedBy(8.u), verticalAlignment = Alignment.CenterVertically) {
+                row.forEach { code ->
+                    val big = code == center
+                    FlagCircle(
+                        code, if (big) 44.u else 30.u,
+                        Modifier.clip(RoundedCornerShape(50)).clickable { onPick(code) },
+                        border = if (big) 2.5.u else 1.5.u,
+                        borderColor = if (big) Aura.Accent else Color.White.copy(alpha = 0.25f),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ServerChip(ui: MainUi, onClick: () -> Unit) {
+    val sel = ui.selected
+    Row(
+        Modifier.clip(RoundedCornerShape(14.u)).border(1.u, Aura.Outline, RoundedCornerShape(14.u))
+            .clickable(onClick = onClick).padding(horizontal = 14.u, vertical = 6.u),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(if (sel == null) "⚡ أسرع سيرفر" else countryNameAr(sel.countryCode, sel.countryLong), color = Aura.Text, fontSize = 12.us)
+        Spacer(Modifier.width(4.u))
+        Icon(AuraIcons.ExpandMore, null, tint = Aura.Text, modifier = Modifier.size(12.u))
+    }
+}

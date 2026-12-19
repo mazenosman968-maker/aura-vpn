@@ -14,6 +14,7 @@ import com.google.android.gms.ads.appopen.AppOpenAd
 import com.google.android.gms.ads.interstitial.InterstitialAd
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
 import com.google.android.gms.ads.nativead.NativeAd
+import com.google.android.ump.ConsentInformation
 import com.google.android.ump.ConsentRequestParameters
 import com.google.android.ump.UserMessagingPlatform
 import kotlinx.coroutines.CoroutineScope
@@ -122,6 +123,13 @@ class AdsManager(private val appContext: Context) {
         fullScreenShowing = true
         ad.show(activity)
     }
+
+    /** True where the user must be able to change their ad consent (e.g. EEA/UK). */
+    fun isPrivacyOptionsRequired(): Boolean =
+        UserMessagingPlatform.getConsentInformation(appContext).privacyOptionsRequirementStatus ==
+            ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
+
+    fun showPrivacyOptions(activity: Activity) = UserMessagingPlatform.showPrivacyOptionsForm(activity) { }
 
     fun loadNative(context: Context, onLoaded: (NativeAd) -> Unit) {
         if (!_ready.value) return
