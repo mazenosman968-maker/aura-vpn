@@ -13,7 +13,8 @@ class ServerRepository(
     private val cacheFile: File,
 ) {
     suspend fun load(): Result<List<VpnGateServer>> {
-        val csv = try { fetch() } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; null }
+        var failure: Throwable? = null
+        val csv = try { fetch() } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; failure = e; null }
         val fresh = csv?.let { VpnGateParser.parse(it) }.orEmpty()
         if (fresh.isNotEmpty()) {
             withContext(Dispatchers.IO) { runCatching { writeCache(csv!!) } }
@@ -22,7 +23,9 @@ class ServerRepository(
         val cached = withContext(Dispatchers.IO) {
             runCatching { VpnGateParser.parse(cacheFile.readText()) }.getOrNull().orEmpty()
         }
-        return if (cached.isNotEmpty()) Result.success(cached) else Result.failure(IOException("No servers available"))
+        if (cached.isNotEmpty()) return Result.success(cached)
+        val problem = failure?.let(LoadProblem::of) ?: LoadProblem.NotTheList
+        return Result.failure(ServerLoadException(problem, failure))
     }
 
     private fun writeCache(csv: String) {
@@ -35,20 +38,26 @@ class ServerRepository(
         const val VPNGATE_URL = "http://www.vpngate.net/api/iphone/"
         const val VPNGATE_HTTPS_URL = "https://www.vpngate.net/api/iphone/"
 
-        /** Tries each URL in order and returns the first response that looks like the VPN Gate CSV. */
+        /**
+         * Tries each URL in order and returns the first response that looks like the VPN Gate CSV.
+         * When all fail, throws the first failure with a known cause: it says the most about the user's network.
+         */
         fun httpFetcher(client: OkHttpClient, urls: List<String>): suspend () -> String = {
             withContext(Dispatchers.IO) {
-                var last: Exception = IOException("No server list source")
+                val failures = mutableListOf<IOException>()
                 for (url in urls) {
                     try {
                         client.newCall(Request.Builder().url(url).build()).execute().use { r ->
                             val body = r.body.string()
-                            if (r.isSuccessful && body.startsWith("*vpn_servers")) return@withContext body
-                            last = IOException("Bad response from $url: ${r.code}")
+                            if (r.isSuccessful && body.trimStart('\uFEFF', ' ', '\r', '\n').startsWith("*vpn_servers")) return@withContext body
+                            throw NotTheListException(url, r.code)
                         }
-                    } catch (e: IOException) { last = e }
+                    } catch (e: IOException) {
+                        android.util.Log.w("AuraServers", "Server list from $url failed: $e")
+                        failures += e
+                    }
                 }
-                throw last
+                throw failures.firstOrNull { LoadProblem.of(it) != LoadProblem.Other } ?: failures.firstOrNull() ?: IOException("No server list source")
             }
         }
     }

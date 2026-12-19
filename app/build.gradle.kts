@@ -24,7 +24,8 @@ android {
         buildConfigField("String", "AD_BANNER", "\"ca-app-pub-3940256099942544/9214589741\"")
         buildConfigField("String", "AD_NATIVE", "\"ca-app-pub-3940256099942544/2247696110\"")
         // Optional: raw GitHub URL of mirror/vpngate.csv, tried before vpngate.net (see docs/GUIDE-ar.md step 4)
-        buildConfigField("String", "SERVER_MIRROR_URL", "\"\"")
+        // Your own copy of the server list (see .github/workflows/vpngate-mirror.yml): ./gradlew -PserverMirrorUrl=https://…
+        buildConfigField("String", "SERVER_MIRROR_URL", "\"${providers.gradleProperty("serverMirrorUrl").getOrElse("")}\"")
         // Public source code URL (GPL requirement), shown in Settings
         buildConfigField("String", "SOURCE_URL", "\"\"")
     }

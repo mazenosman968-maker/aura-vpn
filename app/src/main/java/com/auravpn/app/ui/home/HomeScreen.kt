@@ -254,11 +254,14 @@ private fun FlagChips(ui: MainUi, onPick: (String) -> Unit, onRetry: () -> Unit)
     val best = ServerRanker.bestPerCountry(ui.servers)
     when {
         best.isEmpty() && ui.loading -> Box(Modifier.height(44.u), contentAlignment = Alignment.Center) { Text("جارٍ تحميل السيرفرات…", color = Aura.Muted, fontSize = 12.us) }
-        best.isEmpty() -> Row(Modifier.height(44.u), verticalAlignment = Alignment.CenterVertically) {
-            Text("تعذّر تحميل السيرفرات", color = Aura.Red, fontSize = 12.us)
-            Spacer(Modifier.width(10.u))
-            Text("إعادة المحاولة", color = Aura.Accent, fontSize = 12.us, fontWeight = FontWeight.Bold,
-                modifier = Modifier.clip(RoundedCornerShape(10.u)).clickable(onClick = onRetry).padding(6.u))
+        best.isEmpty() -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(Modifier.height(44.u), verticalAlignment = Alignment.CenterVertically) {
+                Text("تعذّر تحميل السيرفرات", color = Aura.Red, fontSize = 12.us)
+                Spacer(Modifier.width(10.u))
+                Text("إعادة المحاولة", color = Aura.Accent, fontSize = 12.us, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clip(RoundedCornerShape(10.u)).clickable(onClick = onRetry).padding(6.u))
+            }
+            ui.loadProblem?.let { Text("السبب: ${it.ar}", color = Aura.Muted, fontSize = 11.us) }
         }
         else -> {
             // The current country (chosen, or the fastest) sits in the middle, bigger, with a green ring.
