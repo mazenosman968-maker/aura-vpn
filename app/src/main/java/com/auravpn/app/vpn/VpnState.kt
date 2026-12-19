@@ -1,0 +1,26 @@
+package com.auravpn.app.vpn
+
+import com.auravpn.app.servers.VpnGateServer
+import kotlinx.coroutines.flow.Flow
+
+sealed interface VpnState {
+    data object Disconnected : VpnState
+    data class Connecting(val server: VpnGateServer, val attempt: Int) : VpnState
+    data class Connected(val server: VpnGateServer, val since: Long, val bytesIn: Long = 0, val bytesOut: Long = 0) : VpnState
+    data class Error(val reason: Reason) : VpnState
+    enum class Reason { NoServers, AllAttemptsFailed }
+}
+
+sealed interface EngineEvent {
+    data object Connected : EngineEvent
+    data object Failed : EngineEvent
+    data object Disconnected : EngineEvent
+    data class Bytes(val inBytes: Long, val outBytes: Long) : EngineEvent
+}
+
+/** The tunnel itself. [start] replaces any running tunnel. */
+interface VpnEngine {
+    val events: Flow<EngineEvent>
+    fun start(server: VpnGateServer)
+    fun stop()
+}
