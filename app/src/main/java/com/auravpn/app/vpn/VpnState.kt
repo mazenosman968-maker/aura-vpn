@@ -5,7 +5,8 @@ import kotlinx.coroutines.flow.Flow
 
 sealed interface VpnState {
     data object Disconnected : VpnState
-    data class Connecting(val server: VpnGateServer, val attempt: Int) : VpnState
+    /** Trying [server], attempt [attempt] of [total]. */
+    data class Connecting(val server: VpnGateServer, val attempt: Int, val total: Int = attempt) : VpnState
     data class Connected(
         val server: VpnGateServer, val since: Long, val bytesIn: Long = 0, val bytesOut: Long = 0,
         /** The tunnel lost its link (network change, server hiccup) and OpenVPN is bringing it back. */

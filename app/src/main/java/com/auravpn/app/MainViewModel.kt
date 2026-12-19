@@ -97,7 +97,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Servers to try, best first. A chosen country is tried first; others fill the remaining attempts. */
     fun candidates(): List<VpnGateServer> {
         val u = _ui.value
-        val ranked = ServerRanker.rank(u.servers)
+        val ranked = ServerRanker.forConnecting(u.servers)
         val sel = u.selected ?: return ranked
         return (listOf(sel) + ranked.filter { it.countryCode == sel.countryCode } + ranked).distinct()
     }

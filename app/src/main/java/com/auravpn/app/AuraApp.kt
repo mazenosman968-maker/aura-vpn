@@ -41,7 +41,9 @@ class AppGraph(app: Application) {
         cacheFile = File(app.filesDir, "vpngate.csv"),
     )
     val connection = ConnectionManager(
-        OpenVpnEngine(app), scope, clock = SystemClock::elapsedRealtime,
+        // A real VPN Gate handshake takes 3–4 s from a good network; slow mobile links need far longer.
+        // Servers also refuse an attempt now and then, so several are tried.
+        OpenVpnEngine(app), scope, timeoutMs = 20_000, maxAttempts = 6, clock = SystemClock::elapsedRealtime,
         store = com.auravpn.app.vpn.PrefsConnectionStore(app.getSharedPreferences("aura", android.content.Context.MODE_PRIVATE)),
     )
     val ads = AdsManager(app)

@@ -17,6 +17,22 @@ object ServerRanker {
     fun streaming(servers: List<VpnGateServer>): List<VpnGateServer> =
         rank(servers).filter { it.countryCode.uppercase() in STREAMING }
 
+    /** Ports that networks almost never block (HTTPS and secure mail), over TCP. */
+    private val OPEN_PORTS = setOf(443, 995, 992)
+    private val PROTO = Regex("^proto\\s+(\\S+)", RegexOption.MULTILINE)
+    private val PORT = Regex("^remote\\s+\\S+\\s+(\\d+)", RegexOption.MULTILINE)
+
+    fun isFirewallFriendly(s: VpnGateServer): Boolean =
+        PROTO.find(s.ovpnConfig)?.groupValues?.get(1)?.startsWith("tcp") == true &&
+            PORT.find(s.ovpnConfig)?.groupValues?.get(1)?.toIntOrNull() in OPEN_PORTS
+
+    /**
+     * The order to try servers in when connecting: ones a filtered or mobile network is likely to let through
+     * first, best score first within each group.
+     */
+    fun forConnecting(servers: List<VpnGateServer>): List<VpnGateServer> =
+        rank(servers).sortedBy { if (isFirewallFriendly(it)) 0 else 1 }
+
     fun gaming(servers: List<VpnGateServer>): List<VpnGateServer> =
         servers.sortedWith(compareBy<VpnGateServer> { effectivePing(it) }.thenByDescending { it.score })
 }

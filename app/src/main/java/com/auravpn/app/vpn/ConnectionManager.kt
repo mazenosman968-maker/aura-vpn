@@ -38,7 +38,7 @@ class ConnectionManager(
         job = scope.launch {
             for ((i, server) in candidates.withIndex()) {
                 val result = CompletableDeferred<Boolean>().also { attempt = it }
-                _state.value = VpnState.Connecting(server, i + 1)
+                _state.value = VpnState.Connecting(server, i + 1, candidates.size)
                 engine.start(server)
                 if (withTimeoutOrNull(timeoutMs) { result.await() } == true) return@launch
             }

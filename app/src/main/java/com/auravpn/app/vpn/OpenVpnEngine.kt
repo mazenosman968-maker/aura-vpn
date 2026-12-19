@@ -56,6 +56,9 @@ class OpenVpnEngine(private val context: Context) : VpnEngine {
             parser.parseConfig(StringReader(server.ovpnConfig))
             val profile = parser.convertProfile().apply {
                 mName = "${server.countryLong} · ${server.hostName}"
+                // VPN Gate hands every client a certificate signed with SHA1, which newer OpenSSL refuses at
+                // OpenVPN's default level; the server side (Let's Encrypt) is unaffected.
+                mTlSCertProfile = "insecure"
                 // Exclude this app from the tunnel so ad requests use the user's real connection.
                 mAllowedAppsVpnAreDisallowed = true
                 mAllowedAppsVpn.add(context.packageName)

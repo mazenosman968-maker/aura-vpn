@@ -110,4 +110,12 @@ class ConnectionManagerTest {
         assertTrue(m.state.value is VpnState.Error)
         assertTrue(engine.started.isEmpty())
     }
+
+    @Test
+    fun connecting_reportsHowManyServersWillBeTried() = runTest {
+        val engine = FakeEngine(); val m = manager(engine); runCurrent()
+        m.connect(servers.take(2)); runCurrent()
+        val s = m.state.value as VpnState.Connecting
+        assertEquals(1, s.attempt); assertEquals(2, s.total)
+    }
 }

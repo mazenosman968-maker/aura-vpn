@@ -129,7 +129,7 @@ fun HomeScreen(
                 Text(
                     if (ui.waitingForServers) "جارٍ تحميل السيرفرات…" else when (vpn) {
                         is VpnState.Connected -> if (vpn.reconnecting) "انقطع الاتصال لحظة، جارٍ إعادته…" else "IP الجديد: \u2066${vpn.server.ip}\u2069"
-                        is VpnState.Connecting -> "جارٍ الاتصال بـ ${countryNameAr(vpn.server.countryCode, vpn.server.countryLong)}… (${vpn.attempt}/3)"
+                        is VpnState.Connecting -> "جارٍ الاتصال بـ ${countryNameAr(vpn.server.countryCode, vpn.server.countryLong)}… (${vpn.attempt}/${vpn.total})"
                         is VpnState.Error -> if (vpn.reason == VpnState.Reason.NoServers) "تأكد من الإنترنت واضغط للمحاولة مرة أخرى" else "تعذّر الاتصال، اضغط للمحاولة مرة أخرى"
                         VpnState.Disconnected -> "اضغط للاتصال"
                     },
