@@ -52,6 +52,9 @@ import com.auravpn.app.ui.theme.LocalScale
 import com.auravpn.app.ui.theme.AuraTheme
 import com.auravpn.app.vpn.VpnState
 
+/** How long Connect waits for a rewarded ad that is still loading before connecting without one. */
+private const val AD_WAIT_MS = 12_000L
+
 class MainActivity : ComponentActivity() {
     private val vm: MainViewModel by viewModels()
     private val app get() = application as AuraApp
@@ -87,7 +90,10 @@ class MainActivity : ComponentActivity() {
         BackHandler(enabled = tab != Tab.Home) { tab = Tab.Home }
         val connected = ui.vpn is VpnState.Connected
         androidx.compose.runtime.LaunchedEffect(connected) {
-            if (connected) getSharedPreferences("aura", MODE_PRIVATE).edit().putBoolean("has_connected", true).apply()
+            if (connected) {
+                getSharedPreferences("aura", MODE_PRIVATE).edit().putBoolean("has_connected", true).apply()
+                app.graph.connectGate.connected()   // the next connection shows an ad again
+            }
         }
 
         val prefs = remember { getSharedPreferences("aura", MODE_PRIVATE) }
@@ -107,6 +113,7 @@ class MainActivity : ComponentActivity() {
                     Tab.Home -> HomeScreen(
                         ui = ui,
                         onPower = ::onPowerTap,
+                        loadingAd = loadingAd,
                         onPickCountry = vm::selectCountry,
                         onOpenServers = { tab = Tab.Servers },
                         onOpenSettings = { tab = Tab.Settings },
@@ -159,6 +166,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun onPowerTap() {
+        if (loadingAd) { cancelAdWait?.invoke(); cancelAdWait = null; loadingAd = false; return }
         if (vm.ui.value.waitingForServers) { vm.disconnect(); return }
         when (vm.ui.value.vpn) {
             is VpnState.Connected -> vm.disconnect()
@@ -176,8 +184,20 @@ class MainActivity : ComponentActivity() {
         when (app.graph.connectGate.next(ads.rewardedReady())) {
             com.auravpn.app.ads.ConnectGate.Step.Connect -> vm.connect()
             com.auravpn.app.ads.ConnectGate.Step.ShowRewardedAd -> watchAdAndConnect()
+            com.auravpn.app.ads.ConnectGate.Step.WaitForAd -> {
+                // The ad is still loading (slow network, or the app just opened): wait for it rather than skip it.
+                loadingAd = true
+                cancelAdWait = ads.whenRewardedReady(AD_WAIT_MS) { ready ->
+                    cancelAdWait = null; loadingAd = false
+                    if (ready) watchAdAndConnect() else vm.connect()
+                }
+            }
         }
     }
+
+    /** True while Connect waits for the ad to finish loading. */
+    private var loadingAd by mutableStateOf(false)
+    private var cancelAdWait: (() -> Unit)? = null
 
     private fun watchAdAndConnect() {
         ads.showRewarded(this,

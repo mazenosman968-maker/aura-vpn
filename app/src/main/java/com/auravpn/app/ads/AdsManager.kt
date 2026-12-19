@@ -14,6 +14,8 @@ import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
 import com.google.android.ump.ConsentInformation
 import com.google.android.ump.ConsentRequestParameters
 import com.google.android.ump.UserMessagingPlatform
+import android.os.Handler
+import android.os.Looper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -36,6 +38,8 @@ class AdsManager(private val appContext: Context) {
     private var rewardedLoading = false
     private var rewardedLoadedAt = 0L
     private var showing = false
+    private val main = Handler(Looper.getMainLooper())
+    private val waiters = mutableListOf<(Boolean) -> Unit>()
 
     /** Call from the first Activity. Shows the consent form where required (EU/UK), then starts ads. */
     fun gatherConsentAndInit(activity: Activity) {
@@ -66,9 +70,32 @@ class AdsManager(private val appContext: Context) {
         rewardedLoading = true
         RewardedAd.load(appContext, BuildConfig.AD_REWARDED, AdRequest.Builder().build(),
             object : RewardedAdLoadCallback() {
-                override fun onAdLoaded(ad: RewardedAd) { rewarded = ad; rewardedLoadedAt = SystemClock.elapsedRealtime(); rewardedLoading = false }
-                override fun onAdFailedToLoad(error: LoadAdError) { rewarded = null; rewardedLoading = false }
+                override fun onAdLoaded(ad: RewardedAd) { rewarded = ad; rewardedLoadedAt = SystemClock.elapsedRealtime(); rewardedLoading = false; notifyWaiters(true) }
+                override fun onAdFailedToLoad(error: LoadAdError) {
+                    android.util.Log.w("AuraAds", "rewarded ad failed to load: ${error.code} ${error.message}")
+                    rewarded = null; rewardedLoading = false; notifyWaiters(false)
+                    main.postDelayed({ preloadRewarded() }, 30_000)   // try again later, so the next Connect has one
+                }
             })
+    }
+
+    private fun notifyWaiters(loaded: Boolean) {
+        val now = waiters.toList(); waiters.clear(); now.forEach { it(loaded) }
+    }
+
+    /**
+     * Calls [onResult] once: true as soon as a rewarded ad is ready, false if loading fails or [timeoutMs]
+     * passes first. Returns a function that cancels the wait (then [onResult] is never called).
+     */
+    fun whenRewardedReady(timeoutMs: Long, onResult: (Boolean) -> Unit): () -> Unit {
+        if (rewardedReady()) { onResult(true); return {} }
+        var done = false
+        val once: (Boolean) -> Unit = { ok -> if (!done) { done = true; onResult(ok) } }
+        waiters += once
+        val timeout = Runnable { waiters.remove(once); once(false) }
+        main.postDelayed(timeout, timeoutMs)
+        preloadRewarded()
+        return { done = true; waiters.remove(once); main.removeCallbacks(timeout) }
     }
 
     private fun rewardedExpired() = SystemClock.elapsedRealtime() - rewardedLoadedAt > 55 * 60 * 1000L

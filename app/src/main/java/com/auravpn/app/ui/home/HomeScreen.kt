@@ -80,10 +80,11 @@ fun HomeScreen(
     onOpenServers: () -> Unit,
     onOpenSettings: () -> Unit,
     onRetryServers: () -> Unit,
+    loadingAd: Boolean = false,
 ) {
     val vpn = ui.vpn
     val on = vpn is VpnState.Connected
-    val connecting = vpn is VpnState.Connecting || ui.waitingForServers
+    val connecting = vpn is VpnState.Connecting || ui.waitingForServers || loadingAd
     var powerCenterY by remember { mutableFloatStateOf(-1f) }
 
     // When the screen is too short for everything, it all shrinks a little (down to 80%) so the
@@ -126,7 +127,7 @@ fun HomeScreen(
                 Text(formatElapsed(if (on) ui.elapsedSec else 0), color = Aura.Text, fontSize = 28.us, fontWeight = FontWeight.Bold,
                     letterSpacing = 2.us, style = Ltr)
                 Text(
-                    if (ui.waitingForServers) "جارٍ تحميل السيرفرات…" else when (vpn) {
+                    if (loadingAd) "جارٍ تحميل الإعلان…" else if (ui.waitingForServers) "جارٍ تحميل السيرفرات…" else when (vpn) {
                         is VpnState.Connected -> if (vpn.reconnecting) "انقطع الاتصال لحظة، جارٍ إعادته…" else "IP الجديد: \u2066${vpn.server.ip}\u2069"
                         is VpnState.Connecting -> "جارٍ الاتصال بـ ${countryNameAr(vpn.server.countryCode, vpn.server.countryLong)}… (${vpn.attempt}/${vpn.total})"
                         is VpnState.Error -> if (vpn.reason == VpnState.Reason.NoServers) "تأكد من الإنترنت واضغط للمحاولة مرة أخرى" else "تعذّر الاتصال، اضغط للمحاولة مرة أخرى"
@@ -135,7 +136,7 @@ fun HomeScreen(
                     color = if (vpn is VpnState.Error && !ui.waitingForServers) Aura.Red else Aura.Muted, fontSize = 12.us,
                 )
                 // Connecting plays an ad: say so on the button's caption, so the tap is the user's choice to watch it.
-                if (!ui.waitingForServers && (vpn is VpnState.Disconnected || vpn is VpnState.Error))
+                if (!loadingAd && !ui.waitingForServers && (vpn is VpnState.Disconnected || vpn is VpnState.Error))
                     Text("شاهد إعلان", color = Aura.Accent, fontSize = 11.us, modifier = Modifier.padding(top = 2.u))
                 Spacer(Modifier.height(16.u))
                 FlagChips(ui, onPickCountry, onRetryServers)
