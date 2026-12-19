@@ -14,6 +14,8 @@ import com.google.android.gms.ads.appopen.AppOpenAd
 import com.google.android.gms.ads.interstitial.InterstitialAd
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
 import com.google.android.gms.ads.nativead.NativeAd
+import com.google.android.gms.ads.rewardedinterstitial.RewardedInterstitialAd
+import com.google.android.gms.ads.rewardedinterstitial.RewardedInterstitialAdLoadCallback
 import com.google.android.ump.ConsentInformation
 import com.google.android.ump.ConsentRequestParameters
 import com.google.android.ump.UserMessagingPlatform
@@ -27,8 +29,8 @@ import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * All ad formats. Rules: an interstitial at most every 60 s, and nothing here ever
- * blocks or delays the VPN connection (callers connect first, then ask for an ad).
+ * All ad formats. Rules: an interstitial at most every 60 s. Connecting is gated by a rewarded
+ * interstitial (see ConnectGate); every other ad is shown after the action it follows.
  */
 class AdsManager(private val appContext: Context) {
 
@@ -38,6 +40,9 @@ class AdsManager(private val appContext: Context) {
 
     private var interstitial: InterstitialAd? = null
     private var interstitialLoading = false
+    private var rewarded: RewardedInterstitialAd? = null
+    private var rewardedLoading = false
+    private var rewardedLoadedAt = 0L
     private var appOpen: AppOpenAd? = null
     private var appOpenLoadedAt = 0L
     private var appOpenLoading = false
@@ -68,8 +73,46 @@ class AdsManager(private val appContext: Context) {
             withContext(Dispatchers.IO) { MobileAds.initialize(appContext) {} }
             _ready.value = true
             preloadInterstitial()
+            preloadRewarded()
             preloadAppOpen()
         }
+    }
+
+    fun preloadRewarded() {
+        if (!_ready.value || rewardedLoading || (rewarded != null && !rewardedExpired())) return
+        rewardedLoading = true
+        RewardedInterstitialAd.load(appContext, BuildConfig.AD_REWARDED_INTERSTITIAL, AdRequest.Builder().build(),
+            object : RewardedInterstitialAdLoadCallback() {
+                override fun onAdLoaded(ad: RewardedInterstitialAd) { rewarded = ad; rewardedLoadedAt = SystemClock.elapsedRealtime(); rewardedLoading = false }
+                override fun onAdFailedToLoad(error: LoadAdError) { rewarded = null; rewardedLoading = false }
+            })
+    }
+
+    private fun rewardedExpired() = SystemClock.elapsedRealtime() - rewardedLoadedAt > 55 * 60 * 1000L
+
+    /** A rewarded ad is loaded and can be shown now. */
+    fun rewardedReady(): Boolean {
+        val ready = rewarded != null && !rewardedExpired() && !fullScreenShowing
+        if (!ready) preloadRewarded()
+        return ready
+    }
+
+    /**
+     * Shows the rewarded ad. [onReward] runs when the user has watched enough to earn it; [onClosed] runs
+     * once at the end with whether they earned it and whether the ad could be shown at all.
+     */
+    fun showRewarded(activity: Activity, onReward: () -> Unit, onClosed: (earned: Boolean, shown: Boolean) -> Unit) {
+        val ad = rewarded
+        if (ad == null) { preloadRewarded(); onClosed(false, false); return }
+        rewarded = null
+        var earned = false
+        ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+            override fun onAdShowedFullScreenContent() { pacer.markShown() }
+            override fun onAdDismissedFullScreenContent() { fullScreenShowing = false; preloadRewarded(); onClosed(earned, true) }
+            override fun onAdFailedToShowFullScreenContent(error: AdError) { fullScreenShowing = false; preloadRewarded(); onClosed(false, false) }
+        }
+        fullScreenShowing = true
+        ad.show(activity) { earned = true; onReward() }
     }
 
     fun preloadInterstitial() {

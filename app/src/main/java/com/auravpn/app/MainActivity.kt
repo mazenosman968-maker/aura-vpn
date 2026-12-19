@@ -142,6 +142,7 @@ class MainActivity : ComponentActivity() {
         }
         }
         }
+        if (adIntro) AdIntroDialog(onWatch = ::watchAdAndConnect, onSkip = { adIntro = false })
         when (dialog) {
             "privacy" -> InfoDialog("سياسة الخصوصية", onDismiss = { dialog = null }) {
                 AndroidView({ WebView(it).apply { setBackgroundColor(0); loadUrl("file:///android_asset/privacy-policy.html") } }, Modifier.height(420.dp))
@@ -150,6 +151,24 @@ class MainActivity : ComponentActivity() {
                 Text(LICENSES_TEXT + BuildConfig.SOURCE_URL.ifBlank { "" }.let { if (it.isEmpty()) "" else "\n\nالكود المصدري: $it" })
             }
         }
+    }
+
+    /** Google's required intro before a rewarded ad: what it is for, and a way out. Starts by itself after 3 s. */
+    @Composable
+    private fun AdIntroDialog(onWatch: () -> Unit, onSkip: () -> Unit) {
+        var seconds by remember { mutableStateOf(3) }
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            while (seconds > 0) { kotlinx.coroutines.delay(1000); seconds-- }
+            onWatch()
+        }
+        AlertDialog(
+            onDismissRequest = onSkip,
+            confirmButton = { TextButton(onClick = onWatch) { Text("مشاهدة الآن", color = Aura.Accent) } },
+            dismissButton = { TextButton(onClick = onSkip) { Text("لا شكراً", color = Aura.Muted) } },
+            title = { Text("اتصال مجاني") },
+            text = { Text("شاهد إعلان قصير للآخر، وبعده هيتم الاتصال تلقائياً.\n\nالإعلان هيبدأ خلال $seconds…") },
+            containerColor = Aura.Card,
+        )
     }
 
     @Composable
@@ -176,10 +195,28 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Connect first, then show the ad: the ad never delays the connection. */
+    /** True while the "watch an ad to connect" notice is up (Google requires it before a rewarded ad). */
+    private var adIntro by mutableStateOf(false)
+
+    /** Connecting costs a rewarded ad when one is loaded; without one the app connects (and shows any interstitial). */
     private fun startConnection() {
-        vm.connect()
-        ads.showInterstitialIfReady(this)
+        when (app.graph.connectGate.next(ads.rewardedReady())) {
+            com.auravpn.app.ads.ConnectGate.Step.Connect -> { vm.connect(); ads.showInterstitialIfReady(this) }
+            com.auravpn.app.ads.ConnectGate.Step.ShowRewardedAd -> adIntro = true
+        }
+    }
+
+    private fun watchAdAndConnect() {
+        adIntro = false
+        ads.showRewarded(this,
+            onReward = { app.graph.connectGate.rewarded(); vm.connect() },
+            onClosed = { earned, shown ->
+                when {
+                    !shown -> vm.connect()   // the ad broke: never leave the user without a VPN because of it
+                    !earned -> android.widget.Toast.makeText(this, "الإعلان اتقفل قبل ما يخلص. اضغط اتصال وكمّل الإعلان عشان تتصل", android.widget.Toast.LENGTH_LONG).show()
+                }
+            },
+        )
     }
 
     private fun askNotificationsOnce() {

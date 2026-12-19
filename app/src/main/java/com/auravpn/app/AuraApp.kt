@@ -47,6 +47,7 @@ class AppGraph(app: Application) {
         store = com.auravpn.app.vpn.PrefsConnectionStore(app.getSharedPreferences("aura", android.content.Context.MODE_PRIVATE)),
     )
     val ads = AdsManager(app)
+    val connectGate = com.auravpn.app.ads.ConnectGate(clock = SystemClock::elapsedRealtime)
 }
 
 class AuraApp : ICSOpenVPNApplication() {
