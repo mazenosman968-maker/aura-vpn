@@ -22,6 +22,7 @@ jobs:
         env:
           COUNT: ${{ github.event.inputs.servers }}
         run: |
+          set +e   # a server failing (or being stopped after its test) must not end the run
           mkdir -p cfg
           python3 - <<'EOF'
           import base64, os
@@ -39,11 +40,11 @@ jobs:
             sudo timeout 40 openvpn --config "$1" --route-nopull --script-security 0 --verb 3 $2 > run.log 2>&1 &
             pid=$!
             for t in $(seq 1 40); do
-              if grep -q "Initialization Sequence Completed" run.log; then echo "OK $(( $(date +%s) - start ))s"; sudo kill $pid 2>/dev/null; wait $pid 2>/dev/null; return; fi
+              if grep -q "Initialization Sequence Completed" run.log; then echo "OK $(( $(date +%s) - start ))s"; sudo kill $pid 2>/dev/null; wait $pid 2>/dev/null || true; return; fi
               if ! kill -0 $pid 2>/dev/null; then break; fi
               sleep 1
             done
-            sudo kill $pid 2>/dev/null; wait $pid 2>/dev/null
+            sudo kill $pid 2>/dev/null; wait $pid 2>/dev/null || true
             reason=$(grep -oE "md too weak|key too small|TLS handshake failed|Connection refused|Connection timed out|AUTH_FAILED|Cannot load certificate|OpenSSL: error:[^ ]*|cipher|SIGTERM" run.log | head -1)
             echo "FAIL ${reason:-timeout}"
           }
