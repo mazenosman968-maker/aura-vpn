@@ -59,6 +59,8 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.activity.compose)
+    // play-services-ads alone resolves fragment 1.1.0, too old for registerForActivityResult
+    implementation(libs.androidx.fragment.ktx)
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.lifecycle.process)

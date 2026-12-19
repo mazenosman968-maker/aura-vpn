@@ -72,10 +72,12 @@ fun ServersScreen(
 
     // Typing a service name finds the right group, as the search hint promises.
     val q = query.trim().lowercase()
+    // A keyword matches once it is typed in full, or from 4 letters on: "ال" alone begins most country names.
+    fun matches(words: List<String>) = words.any { q.contains(it) || (q.length >= 4 && it.startsWith(q)) }
     val searchFilter = when {
         q.isEmpty() -> null
-        listOf("نتفليكس", "netflix", "يوتيوب", "youtube", "ستريم", "شاهد").any { it.startsWith(q) || q.startsWith(it) } -> Filter.Streaming
-        listOf("ببجي", "pubg", "فري فاير", "free fire", "ألعاب", "العاب", "games").any { it.startsWith(q) || q.startsWith(it) } -> Filter.Gaming
+        matches(listOf("نتفليكس", "netflix", "يوتيوب", "youtube", "ستريم", "شاهد")) -> Filter.Streaming
+        matches(listOf("ببجي", "pubg", "فري فاير", "free fire", "ألعاب", "العاب", "games")) -> Filter.Gaming
         else -> null
     }
     val sections: List<Pair<String, List<CountryRow>>> = when {
