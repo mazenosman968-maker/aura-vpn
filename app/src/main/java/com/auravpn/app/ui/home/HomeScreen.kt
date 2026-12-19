@@ -5,7 +5,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,10 +19,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -32,6 +35,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.PointMode
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -80,10 +87,23 @@ fun HomeScreen(
     val connecting = vpn is VpnState.Connecting || ui.waitingForServers
     var powerCenterY by remember { mutableFloatStateOf(-1f) }
 
+    // The banner takes its own height; when the screen is too short for the rest, everything above it
+    // shrinks a little (down to 80%) so the server button is never hidden behind the ad.
+    val base = LocalScale.current
+    var fit by remember { mutableFloatStateOf(1f) }
+    val scroll = rememberScrollState()
+    LaunchedEffect(scroll.maxValue, scroll.viewportSize) {
+        val viewport = scroll.viewportSize
+        if (scroll.maxValue > 0 && viewport > 0) fit = (fit * viewport / (viewport + scroll.maxValue)).coerceAtLeast(0.8f)
+    }
+    CompositionLocalProvider(LocalScale provides base * fit) {
     Box(Modifier.fillMaxSize()) {
         AuroraAndMap(on = on, powerCenterY = powerCenterY)
         Column(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxWidth().padding(start = 18.u, end = 18.u, top = 18.u), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                Modifier.fillMaxWidth().weight(1f).verticalScroll(scroll).padding(start = 18.u, end = 18.u, top = 18.u),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
                 // Header: logo at the start, settings button at the end
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("◆", color = Aura.Text, fontSize = 17.us)
@@ -108,9 +128,9 @@ fun HomeScreen(
                     letterSpacing = 2.us, style = Ltr)
                 Text(
                     if (ui.waitingForServers) "جارٍ تحميل السيرفرات…" else when (vpn) {
-                        is VpnState.Connected -> "IP الجديد: \u2066${vpn.server.ip}\u2069"
+                        is VpnState.Connected -> if (vpn.reconnecting) "انقطع الاتصال لحظة، جارٍ إعادته…" else "IP الجديد: \u2066${vpn.server.ip}\u2069"
                         is VpnState.Connecting -> "جارٍ الاتصال بـ ${countryNameAr(vpn.server.countryCode, vpn.server.countryLong)}… (${vpn.attempt}/3)"
-                        is VpnState.Error -> if (vpn.reason == VpnState.Reason.NoServers) "تعذّر تحميل السيرفرات، تأكد من الإنترنت واضغط مرة أخرى" else "تعذّر الاتصال، اضغط للمحاولة مرة أخرى"
+                        is VpnState.Error -> if (vpn.reason == VpnState.Reason.NoServers) "تأكد من الإنترنت واضغط للمحاولة مرة أخرى" else "تعذّر الاتصال، اضغط للمحاولة مرة أخرى"
                         VpnState.Disconnected -> "اضغط للاتصال"
                     },
                     color = if (vpn is VpnState.Error && !ui.waitingForServers) Aura.Red else Aura.Muted, fontSize = 12.us,
@@ -120,9 +140,9 @@ fun HomeScreen(
                 Spacer(Modifier.height(10.u))
                 ServerChip(ui, onOpenServers)
             }
-            Spacer(Modifier.weight(1f))
             Box(Modifier.padding(horizontal = 14.u).clip(RoundedCornerShape(12.u))) { banner() }
         }
+    }
     }
 }
 
@@ -132,8 +152,9 @@ private fun AuroraAndMap(on: Boolean, powerCenterY: Float) {
     val density = LocalDensity.current.density
     val scale = LocalScale.current
     var top by remember { mutableFloatStateOf(0f) }
-    Canvas(Modifier.fillMaxSize().onGloballyPositioned { top = it.positionInRoot().y }) {
-        if (powerCenterY < 0) return@Canvas
+    // Drawn on its own layer and from a cached dot list: the pulse and timer don't redraw the map.
+    Spacer(Modifier.fillMaxSize().onGloballyPositioned { top = it.positionInRoot().y }.graphicsLayer().drawWithCache {
+        if (powerCenterY < 0) return@drawWithCache onDrawBehind { }
         val powerCenterY = powerCenterY - top
         val s = scale * density                 // design px → screen px (vertical)
         val sx = size.width / 312f              // design px → screen px (horizontal)
@@ -141,8 +162,6 @@ private fun AuroraAndMap(on: Boolean, powerCenterY: Float) {
         val aTop = powerCenterY - 145 * s
         val g1 = if (on) Color(0xFF24E39B).copy(alpha = 0.55f) else Color(0xFFFF5A5A).copy(alpha = 0.25f)
         val g2 = Color(0xFF6E5AFF).copy(alpha = if (on) 0.35f else 0.22f)
-        ellipseGlow(g2, Offset(77.6f * sx, aTop + 128 * s), 213 * sx, 149 * s)
-        ellipseGlow(g1, Offset(size.width / 2, aTop + 224 * s), 166 * sx, 190 * s)
         // Map: box 312 × 260, the button center sits 115 px below its top
         val mTop = powerCenterY - 115 * s
         val h = 260 * s
@@ -155,16 +174,22 @@ private fun AuroraAndMap(on: Boolean, powerCenterY: Float) {
         val step = 9 * s
         val r = 1.2f * s
         val dot = Color.White.copy(alpha = 0.28f)
+        val points = ArrayList<Offset>()
         var y = mTop + step / 2
         while (y < mTop + h) {
             var x = step / 2
             while (x < w) {
-                if (blobs.any { b -> val dx = (x - b[0]) / b[2]; val dy = (y - b[1]) / b[3]; dx * dx + dy * dy <= 1f }) drawCircle(dot, r, Offset(x, y))
+                if (blobs.any { b -> val dx = (x - b[0]) / b[2]; val dy = (y - b[1]) / b[3]; dx * dx + dy * dy <= 1f }) points += Offset(x, y)
                 x += step
             }
             y += step
         }
-    }
+        onDrawBehind {
+            ellipseGlow(g2, Offset(77.6f * sx, aTop + 128 * s), 213 * sx, 149 * s)
+            ellipseGlow(g1, Offset(size.width / 2, aTop + 224 * s), 166 * sx, 190 * s)
+            drawPoints(points, PointMode.Points, dot, strokeWidth = 2 * r, cap = StrokeCap.Round)
+        }
+    })
 }
 
 private fun DrawScope.ellipseGlow(color: Color, center: Offset, rx: Float, ry: Float) {
@@ -177,10 +202,11 @@ private fun DrawScope.ellipseGlow(color: Color, center: Offset, rx: Float, ry: F
 private fun StatusBadge(vpn: VpnState, waiting: Boolean) {
     val (text, color) = when {
         waiting || vpn is VpnState.Connecting -> "… جارٍ الاتصال" to Aura.Purple2
+        vpn is VpnState.Connected && vpn.reconnecting -> "… جارٍ إعادة الاتصال" to Aura.Purple2
         vpn is VpnState.Connected -> "✓ متصل" to Aura.Accent
         else -> "● غير متصل" to Aura.Red
     }
-    val bg = if (waiting || vpn is VpnState.Connecting) Aura.Purple1.copy(alpha = 0.18f) else if (vpn is VpnState.Connected) Aura.Accent.copy(alpha = 0.15f) else Color(0xFFFF5A5A).copy(alpha = 0.15f)
+    val bg = if (waiting || vpn is VpnState.Connecting || (vpn is VpnState.Connected && vpn.reconnecting)) Aura.Purple1.copy(alpha = 0.18f) else if (vpn is VpnState.Connected) Aura.Accent.copy(alpha = 0.15f) else Color(0xFFFF5A5A).copy(alpha = 0.15f)
     Text(text, color = color, fontSize = 12.us, fontWeight = FontWeight.SemiBold,
         modifier = Modifier.clip(RoundedCornerShape(20.u)).background(bg).padding(horizontal = 14.u, vertical = 6.u))
 }

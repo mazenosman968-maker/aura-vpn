@@ -26,6 +26,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.launch
+import androidx.lifecycle.lifecycleScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -69,7 +71,8 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
-        ads.gatherConsentAndInit(this)
+        // Ads start after the first screen is up: starting them with the app made launch slow on weak phones.
+        lifecycleScope.launch { kotlinx.coroutines.delay(1500); ads.gatherConsentAndInit(this@MainActivity) }
         // Ask for the status notification once, on a later launch: never on top of the VPN dialog or an ad.
         if (getSharedPreferences("aura", MODE_PRIVATE).getBoolean("has_connected", false)) askNotificationsOnce()
         setContent {

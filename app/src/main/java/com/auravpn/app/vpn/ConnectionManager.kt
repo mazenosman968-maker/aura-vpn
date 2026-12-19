@@ -19,6 +19,7 @@ class ConnectionManager(
     private val timeoutMs: Long = 10_000,
     private val maxAttempts: Int = 3,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val store: ConnectionStore = ConnectionStore.None,
 ) {
     private val _state = MutableStateFlow<VpnState>(VpnState.Disconnected)
     val state: StateFlow<VpnState> = _state
@@ -43,6 +44,7 @@ class ConnectionManager(
             }
             attempt = null
             engine.stop()
+            store.clear()
             _state.value = VpnState.Error(VpnState.Reason.AllAttemptsFailed)
         }
     }
@@ -52,18 +54,27 @@ class ConnectionManager(
         job = null
         attempt = null
         engine.stop()
+        store.clear()
         _state.value = VpnState.Disconnected
     }
 
     private fun onEvent(e: EngineEvent) {
         val s = _state.value
         when (e) {
-            EngineEvent.Connected -> if (s is VpnState.Connecting) {
-                _state.value = VpnState.Connected(s.server, since = clock())
-                attempt?.complete(true)
+            EngineEvent.Connected -> when (s) {
+                is VpnState.Connecting -> {
+                    val since = clock()
+                    _state.value = VpnState.Connected(s.server, since)
+                    store.save(s.server, since)
+                    attempt?.complete(true)
+                }
+                is VpnState.Connected -> if (s.reconnecting) _state.value = s.copy(reconnecting = false)
+                // A new app process: the tunnel kept running in the VPN service while the app was gone.
+                else -> store.load()?.let { (server, since) -> _state.value = VpnState.Connected(server, since) }
             }
             EngineEvent.Failed -> if (s is VpnState.Connecting) attempt?.complete(false)
-            EngineEvent.Disconnected -> if (s is VpnState.Connected) _state.value = VpnState.Disconnected
+            EngineEvent.Reconnecting -> if (s is VpnState.Connected && !s.reconnecting) _state.value = s.copy(reconnecting = true)
+            EngineEvent.Disconnected -> if (s is VpnState.Connected) { store.clear(); _state.value = VpnState.Disconnected }
             is EngineEvent.Bytes -> if (s is VpnState.Connected) _state.value = s.copy(bytesIn = e.inBytes, bytesOut = e.outBytes)
         }
     }

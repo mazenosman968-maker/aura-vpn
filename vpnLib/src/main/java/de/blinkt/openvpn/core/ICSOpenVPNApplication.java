@@ -43,11 +43,13 @@ public class ICSOpenVPNApplication extends Application {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
             createNotificationChannels();
         mStatus = new StatusListener();
-        mStatus.init(getApplicationContext());
-
-        createFirstLaunchSetting();
-
-        AppRestrictions.getInstance(this).checkRestrictions(this);
+        // Aura VPN: binding the status service starts the :openvpn process. Doing it a moment after
+        // launch keeps two processes from starting at once, which made the first screen slow.
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+            mStatus.init(getApplicationContext());
+            createFirstLaunchSetting();
+            AppRestrictions.getInstance(this).checkRestrictions(this);
+        }, 1500);
     }
 
     private void createFirstLaunchSetting() {

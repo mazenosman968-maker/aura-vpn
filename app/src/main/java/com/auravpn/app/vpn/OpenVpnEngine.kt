@@ -33,6 +33,8 @@ class OpenVpnEngine(private val context: Context) : VpnEngine {
                 ConnectionStatus.LEVEL_CONNECTED -> _events.tryEmit(EngineEvent.Connected)
                 ConnectionStatus.LEVEL_AUTH_FAILED -> _events.tryEmit(EngineEvent.Failed)
                 ConnectionStatus.LEVEL_NOTCONNECTED -> _events.tryEmit(EngineEvent.Disconnected)
+                ConnectionStatus.LEVEL_CONNECTING_SERVER_REPLIED, ConnectionStatus.LEVEL_CONNECTING_NO_SERVER_REPLY_YET,
+                ConnectionStatus.LEVEL_NONETWORK, ConnectionStatus.LEVEL_VPNPAUSED -> _events.tryEmit(EngineEvent.Reconnecting)
                 else -> Unit
             }
         }
